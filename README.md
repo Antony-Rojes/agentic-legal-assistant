@@ -1,67 +1,133 @@
-# Agentic Legal Assistant (HACKNEX 2026, HNX26EPS01), Team Data Drifters
+# Agentic Legal Assistant
 
-Upload case PDFs, get a missing-info and contradiction report, generate a bail application, legal notice or affidavit, and ask questions. **Every fact carries a clickable citation (chunk ID + exact quote), and a Python validator removes anything it cannot verify.**
+A citation-grounded legal document analysis and drafting platform. Upload case PDFs to generate missing-information and contradiction reports, draft bail applications, legal notices, or affidavits, and run multi-turn Q&A. **Every extracted fact carries a clickable citation (`chunk ID` + exact quote), and a deterministic Python validator strips any claim it cannot verify.**
 
-## Features
-1. **Upload and parsing:** PyMuPDF text, Gemini OCR only for scanned pages; facts kept only if their quote is in the source.
-2. **Hybrid retrieval:** BM25 + Gemini embeddings (RRF fusion) + Gemini reranker; falls back to BM25 if Gemini is down.
-3. **Grounded drafting:** bail application, legal notice, affidavit; every sentence typed fact / template / missing.
-4. **Citation and claim validator:** pure Python; checks quotes and every name/number/date/section/Act.
-5. **Missing-info and confidence report** shown before drafting.
-6. **Contradiction detection** across and within documents (rule + verified Gemini suggestions).
-7. **Grounded Q&A (RAG chat):** multi-turn, same validator.
+---
 
-## Setup (Windows PowerShell)
+## Core Design Principles
+
+- **Code-Owned Grounding:** Source text and chunk IDs are assigned deterministically in Python—never by the LLM.
+- **Strict Verification:** Gemini outputs structured JSON referencing chunk IDs and exact quotes; Python validates every quote, name, number, date, section, and Act against the source text.
+- **Per-Document Fact Isolation:** Facts are tracked per uploaded document to enable reliable cross-document and intra-document contradiction detection.
+- **Abstain Over Guess:** Unsupported fields or claims are replaced with `[information needed]` rather than hallucinated.
+- **Zero External Legal Fabrication:** The system never cites statutes, sections, or judgments absent from the uploaded case files.
+
+---
+
+## Key Features
+
+1. **PDF Ingestion & OCR Fallback:** Extracts native text via **PyMuPDF** and invokes **Gemini OCR** only on scanned pages; retains facts only when verbatim quotes match the source.
+2. **Hybrid Retrieval Pipeline:** Combines **BM25** (`rank_bm25`) and **Gemini embeddings** via **Reciprocal Rank Fusion (RRF)** plus **Gemini reranking**, with automatic fallback to BM25 if the API is unavailable.
+3. **Missing-Info & Confidence Report:** Surfaces found, blank, and missing case fields with confidence indicators prior to drafting.
+4. **Contradiction Detection:** Identifies conflicting facts across and within documents using rule-based checks and verified LLM suggestions.
+5. **Grounded Legal Drafting:** Generates **bail applications**, **legal notices**, and **affidavits** where every sentence is typed as `fact`, `template`, or `missing`.
+6. **Deterministic Claim & Citation Validator:** Pure-Python audit verifying verbatim quotes and entity consistency (names, dates, numbers, sections, Acts).
+7. **Grounded RAG Q&A:** Multi-turn conversational Q&A enforced by the same citation and claim validator.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Python, Flask, `python-dotenv` |
+| **AI & Retrieval** | Google Gemini (`google-genai`), `rank_bm25`, `chromadb`, NumPy |
+| **Document Processing** | PyMuPDF (`pymupdf`), PyArrow |
+| **Frontend** | HTML5, CSS3, Vanilla JavaScript |
+| **Testing & Evaluation** | `unittest` / `pytest`, custom ablation & zero-fabrication evaluation suite |
+
+---
+
+## Getting Started
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/<your-username>/Data-Drifters.git
+cd Data-Drifters
+```
+
+### 2. Create Virtual Environment & Install Dependencies
+**Windows (PowerShell):**
 ```powershell
-cd "D:\projects\Data Drifters"
 python -m venv venv
-venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-copy .env.example .env      # then open .env and paste your Gemini API key
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 3. Configure Environment Variables
+```powershell
+copy .env.example .env
+```
+Open `.env` and add your Gemini API key.
+
+### 4. Run the Application
+```bash
 python app.py
 ```
+Open the dashboard in your browser and follow the workflow:
+1. **Upload** one or more PDFs belonging to the same case.
+2. **Analyze Case** to review found/missing fields and detected contradictions.
+3. **Generate Draft** (`Bail Application`, `Legal Notice`, or `Affidavit`) — click any `[n]` citation to highlight the exact source passage, then download or print.
+4. **Ask Questions** in the grounded Q&A panel with inline citations.
+5. **New Case** archives the current session to `data/archive/` and resets the workspace.
 
+---
 
-## Using the dashboard
-1. **Upload** one or more PDFs of the same case.
-2. **Analyze case:** check found / blank / missing items and contradictions.
-3. **Generate draft:** click any `[n]` to see the exact source passage highlighted. Download or print.
-4. **Ask** questions; answers carry citations too.
-5. **New Case** archives everything to `data/archive` and starts empty (use it before each judge's documents).
+## Evaluation & Testing
 
-## Evaluation
-```powershell
-python eval/make_sample_case.py              # (already included) creates the held-out sample PDFs
-python eval/run_eval.py --split heldout      # baseline vs ours + ablations
+Run the evaluation suite (compares baseline vs. full pipeline and retrieval ablations; exits with a non-zero code if `ours_full` produces any fabrication):
+
+```bash
+# Generate held-out sample PDFs (if needed)
+python eval/make_sample_case.py
+
+# Run evaluation on held-out or dev splits
+python eval/run_eval.py --split heldout
 python eval/run_eval.py --split dev
-python eval/run_eval.py --skip-drafts --pause 4   # fewer calls / slower, for free-tier limits
-```
-Results go to `eval/results/results.md` (tables), `results.json` (details) and `usefulness_sheet.csv` (rate 1–5 by hand). The script exits with an error code if `ours_full` has any fabrication. To add unseen documents, put the PDFs in `eval/heldout/<case_name>/` and add a case to `eval/queries.json`.
 
-## Project structure
-```
-app.py                 Flask routes: / /upload /case /chunk/<id> /pdf/<doc> /reset /draft-types
-                       /analyze /retrieve /draft /draft/<type>.txt /validate /ask
-backend/
-  config.py            paths, limits, model names (.env)
-  storage.py           single store.json, thread-safe atomic writes, archive on New Case
-  gemini_client.py     Gemini calls with retry/backoff + fallback model, embeddings
-  extractor.py         PDF -> chunks with code-assigned IDs -> verified facts
-  analyzer.py          missing-info + confidence report, contradiction detection
-  retrieval.py         BM25 + embeddings + RRF + reranker (4 modes for ablation)
-  validator.py         citation + claim validator, final audit
-  drafter.py           grounded drafting + backup template mode
-  qa.py                grounded Q&A
-  prompts.py           all prompts
-frontend/              index.html, css/style.css, js/{source,upload,report,draft,ask}.js
-eval/                  queries.json, baseline.py, run_eval.py, make_sample_case.py, heldout/, results/
-docs/                  writeup.md, demo_checklist.md
-data/ (git-ignored)    uploads/, cache/store.json, archive/
+# Rate-limited mode for free-tier API quotas
+python eval/run_eval.py --skip-drafts --pause 4
 ```
 
-## Design rules
-- Source text and chunk IDs come from code, never from the model.
-- Gemini returns JSON with chunk IDs and exact quotes; Python verifies them.
-- Facts are stored per document, so contradictions can be found.
-- Abstain over guess: unsupported content becomes `[information needed]`.
-- Never cite a law or judgment that is not in the uploaded documents.
+Outputs are written to `eval/results/results.md`, `eval/results/results.json`, and `eval/results/usefulness_sheet.csv`.  
+To evaluate on custom unseen cases, place PDFs in `eval/heldout/<case_name>/` and register the case in `eval/queries.json`.
+
+Run unit tests:
+```bash
+python -m unittest discover -s tests
+```
+
+---
+
+## Project Structure
+
+```text
+├── app.py                     # Flask server & REST endpoints (/upload, /analyze, /draft, /ask, etc.)
+├── backend/
+│   ├── config.py              # Paths, limits, and model settings (.env)
+│   ├── storage.py             # Thread-safe atomic store.json persistence & case archiving
+│   ├── gemini_client.py       # Gemini API client with retry/backoff, fallback model & embeddings
+│   ├── extractor.py           # PDF -> code-assigned chunks -> verified fact extraction
+│   ├── analyzer.py            # Missing-info report, confidence scoring & contradiction detection
+│   ├── retrieval.py           # BM25 + embeddings + RRF + reranker (4 ablation modes)
+│   ├── validator.py           # Pure-Python citation & claim validator
+│   ├── drafter.py             # Grounded legal drafting & backup template mode
+│   ├── qa.py                  # Multi-turn grounded RAG Q&A
+│   ├── critic.py              # Claim critique and verification helpers
+│   ├── local_pipeline.py      # Local/offline pipeline & classifier support
+│   ├── local_rag.py           # Local vector/RAG retrieval helpers
+│   └── prompts.py             # Prompt templates
+├── frontend/                  # Dashboard UI (index.html, css/style.css, js/)
+├── eval/                      # Evaluation scripts, queries, held-out cases & results
+├── tests/                     # Validator, RAG, and critic unit tests
+├── docs/                      # Architecture writeup & demo checklist
+├── requirements.txt
+└── .env.example
+```
