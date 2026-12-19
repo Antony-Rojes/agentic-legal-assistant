@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Law Lens - Grounded legal assistant</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar navigation -->
+  <aside class="sidebar" id="appSidebar" aria-label="Main navigation">
+    <div class="sidebar__brand">
+      <span class="brand-mark" aria-hidden="true" data-icon="scale"></span>
+      <div class="brand-text">
+        <span class="brand-name">Law Lens</span>
+        <span class="brand-tag">Grounded legal assistant</span>
+      </div>
+      <button class="sidebar__close" id="sidebarCloseBtn" type="button" aria-label="Close menu" data-icon="x"></button>
+    </div>
+
+    <nav class="sidebar__nav">
+      <p class="nav-group">Case</p>
+      <button class="nav-item active" data-view="dashboard" type="button" aria-current="page">
+        <span data-icon="dashboard"></span><span class="nav-label">Overview</span>
+      </button>
+      <button class="nav-item" data-view="documents" type="button">
+        <span data-icon="document"></span><span class="nav-label">Documents</span>
+        <span class="nav-count" id="navDocCount">0</span>
+      </button>
+
+      <p class="nav-group">Work</p>
+      <button class="nav-item" data-view="verification" type="button">
+        <span data-icon="shieldCheck"></span><span class="nav-label">Readiness check</span>
+      </button>
+      <button class="nav-item" data-view="timeline" type="button">
+        <span data-icon="calendar"></span><span class="nav-label">Case timeline</span>
+      </button>
+      <button class="nav-item" data-view="drafting" type="button">
+        <span data-icon="edit"></span><span class="nav-label">Drafting</span>
+      </button>
+      <button class="nav-item" data-view="assistant" type="button">
+        <span data-icon="message"></span><span class="nav-label">Case assistant</span>
+      </button>
+      <button class="nav-item" data-view="research" type="button">
+        <span data-icon="search"></span><span class="nav-label">Passage search</span>
+      </button>
+      <button class="nav-item" data-view="legal" type="button">
+        <span data-icon="book"></span><span class="nav-label">Legal library</span>
+      </button>
+    </nav>
+
+    <div class="sidebar__foot">
+      <div class="guard-note">
+        <span data-icon="shieldCheck"></span>
+        <div><strong>Citation check is on</strong>Statements that cannot be traced to a document are removed.</div>
+      </div>
+    </div>
+  </aside>
+  <div class="backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+  <div class="main">
+    <!-- Top bar -->
+    <header class="topbar">
+      <button class="menu-btn" id="mobileMenuBtn" type="button" aria-label="Open menu" data-icon="menu"></button>
+      <div class="crumbs">
+        <span class="crumbs__root">Law Lens</span>
+        <span class="crumbs__sep">/</span>
+        <span class="crumbs__current" id="breadcrumbCurrent">Overview</span>
+      </div>
+      <div class="topbar__actions">
+        <select id="caseSwitcher" class="case-switcher" aria-label="Switch active case" hidden></select>
+        <div class="case-chip" title="Active case"><span>Case</span><strong id="topCaseChip">Loading</strong></div>
+        <button class="btn btn--secondary btn--sm" id="resetBtn" type="button" title="Create an empty case; your existing case is preserved">
+          <span data-icon="plus"></span><span>New case</span>
+        </button>
+        <span class="user-chip" id="userChip" hidden></span>
+        <button class="icon-btn" id="logoutBtn" type="button" title="Sign out" aria-label="Sign out" data-icon="logout" hidden></button>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ================= Overview ================= -->
+      <section class="view" id="view-dashboard">
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Case overview</h1>
+            <p class="page-desc">Where this case stands, and what to do next.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="card__head">
+            <div>
+              <h2 class="card__title">Case workflow</h2>
+              <p class="card__sub">Work through these in order. Each step uses the results of the one before it.</p>
+            </div>
+          </div>
+          <div class="workflow">
+            <div class="step" id="stepUpload">
+              <div class="step__top"><span class="step__num">1</span><span class="step__title">Upload documents</span></div>
+              <p class="step__desc">FIRs, orders, affidavits, notices. Scanned pages are read automatically.</p>
+              <span class="step__state" data-state></span>
+              <div class="step__actions"><button class="btn btn--secondary btn--sm" id="qaUpload" type="button">Open documents</button></div>
+            </div>
+            <div class="step" id="stepAudit">
+              <div class="step__top"><span class="step__num">2</span><span class="step__title">Check readiness</span></div>
+              <p class="step__desc">Find missing details and contradictions before you draft.</p>
+              <span class="step__state" data-state></span>
+              <div class="step__actions"><button class="btn btn--secondary btn--sm" id="qaAnalyze" type="button">Run check</button></div>
+            </div>
+            <div class="step" id="stepDraft">
+              <div class="step__top"><span class="step__num">3</span><span class="step__title">Draft a filing</span></div>
+              <p class="step__desc">Bail application, legal notice or affidavit, with every fact cited.</p>
+              <span class="step__state" data-state></span>
+              <div class="step__actions"><button class="btn btn--secondary btn--sm" id="qaDraft" type="button">Open drafting</button></div>
+            </div>
+            <div class="step" id="stepAsk">
+              <div class="step__top"><span class="step__num">4</span><span class="step__title">Ask and search</span></div>
+              <p class="step__desc">Ask questions about the record, or search passages directly.</p>
+              <span class="step__state" data-state></span>
+              <div class="step__actions">
+                <button class="btn btn--secondary btn--sm" id="qaChat" type="button">Ask a question</button>
+                <button class="btn btn--ghost btn--sm" id="qaResearch" type="button">Search passages</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="card stat"><span class="stat__label">Documents</span><span class="stat__value" id="statDocsCount">0</span><span class="stat__hint">in this case</span></div>
+          <div class="card stat"><span class="stat__label">Pages</span><span class="stat__value" id="statPagesCount">0</span><span class="stat__hint">read and indexed</span></div>
+          <div class="card stat"><span class="stat__label">Passages</span><span class="stat__value" id="statChunksCount">0</span><span class="stat__hint">citable paragraphs</span></div>
+          <div class="card stat"><span class="stat__label">Verified facts</span><span class="stat__value" id="statFactsCount">0</span><span class="stat__hint">quote checked</span></div>
+          <div class="card stat">
+            <span class="stat__label">Readiness</span><span class="stat__value" id="statReadinessPct">Not checked</span>
+            <div class="progress" aria-hidden="true"><div class="progress__fill" id="statReadinessBar"></div></div>
+          </div>
+          <div class="card stat"><span class="stat__label">Contradictions</span><span class="stat__value" id="statContraCount">0</span><span class="stat__hint">across documents</span></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card__head">
+              <div><h2 class="card__title">Documents in this case</h2><p class="card__sub">Every passage keeps its own citation ID.</p></div>
+              <button class="btn btn--ghost btn--sm" type="button" data-goto="documents">Manage</button>
+            </div>
+            <div class="card__body card__body--flush" id="dashCasesList"></div>
+          </div>
+          <div class="card">
+            <div class="card__head"><div><h2 class="card__title">Recent activity</h2><p class="card__sub">This session</p></div></div>
+            <ul class="activity" id="activityFeed"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Documents ================= -->
+      <section class="view" id="view-documents" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Documents</h1>
+            <p class="page-desc">Upload PDFs of the same case. Each page is split into numbered passages, and extracted facts are kept only when their quote is found word for word.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="card__head"><div><h2 class="card__title">Upload</h2><p class="card__sub">PDF only, up to 25 MB each. You can select several files.</p></div></div>
+          <div class="card__body">
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose PDF files to upload">
+              <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden>
+              <span class="dropzone__icon" data-icon="upload"></span>
+              <div class="dropzone__text">
+                <span class="dropzone__title">Drop PDFs here, or click to choose files</span>
+                <span class="dropzone__hint" id="fileHint">Court orders, FIR copies, charge sheets, affidavits, notices</span>
+              </div>
+              <button class="btn btn--primary" id="uploadBtn" type="button"><span data-icon="upload"></span>Upload and extract</button>
+            </div>
+            <p class="status-line" id="status" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div><h2 class="card__title">Indexed documents</h2><p class="card__sub">Open a row to see its verified facts and the quote behind each one.</p></div></div>
+          <div class="card__body card__body--flush" id="docs"></div>
+        </div>
+      </section>
+
+      <!-- ================= Readiness check ================= -->
+      <section class="view" id="view-verification" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Readiness check</h1>
+            <p class="page-desc">Checks the documents against what the chosen filing needs, and compares facts across documents for contradictions.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="card__body">
+            <div class="form-row">
+              <div class="field field--grow">
+                <label for="draftType" class="field__label">Filing to check for</label>
+                <select id="draftType" class="select">
+                  <option value="bail_application">Bail application</option>
+                  <option value="legal_notice">Legal notice</option>
+                  <option value="affidavit">Affidavit</option>
+                </select>
+              </div>
+              <button class="btn btn--primary" id="analyzeBtn" type="button"><span data-icon="shieldCheck"></span>Run readiness check</button>
+            </div>
+            <p class="status-line" id="reportStatus" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div id="report" class="view"></div>
+      </section>
+
+      <!-- ================= Drafting ================= -->
+      <section class="view" id="view-drafting" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Drafting</h1>
+            <p class="page-desc">Drafts are written only from the documents. Each factual sentence carries a numbered citation, and missing details are marked for you to fill in.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="card__body">
+            <div class="form-row">
+              <div class="field">
+                <label for="draftKind" class="field__label">Filing type</label>
+                <select id="draftKind" class="select">
+                  <option value="bail_application">Bail application</option>
+                  <option value="legal_notice">Legal notice</option>
+                  <option value="affidavit">Affidavit</option>
+                </select>
+              </div>
+              <div class="field field--grow">
+                <label for="draftInstructions" class="field__label">Instructions (optional)</label>
+                <input type="text" id="draftInstructions" class="input" maxlength="2000" placeholder="Tone and emphasis only, for example: stress cooperation with the investigation">
+              </div>
+              <button class="btn btn--primary" id="draftBtn" type="button"><span data-icon="edit"></span>Generate draft</button>
+            </div>
+            <p class="status-line" id="draftStatus" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div id="draftOut" class="view"></div>
+      </section>
+
+      <!-- ================= Case assistant ================= -->
+      <section class="view" id="view-assistant" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Case assistant</h1>
+            <p class="page-desc">Answers about the case come only from the documents, with citations. Where it helps, the assistant adds general legal context, kept separate and clearly marked.</p>
+          </div>
+        </header>
+
+        <div class="chat-layout">
+          <div class="card chat">
+            <div class="card__head">
+              <div><h2 class="card__title">Conversation</h2><p class="card__sub">Follow-up questions keep the earlier context.</p></div>
+              <button class="btn btn--secondary btn--sm" id="clearChatBtn" type="button"><span data-icon="trash"></span>Clear</button>
+            </div>
+            <div class="chat__log" id="chatLog" role="log" aria-live="polite"></div>
+            <div class="chat__composer">
+              <div class="composer">
+                <label for="askInput" class="sr-only">Your question</label>
+                <textarea id="askInput" class="textarea" rows="2" placeholder="Ask about the case, for example: when was the accused arrested?"></textarea>
+                <button class="btn btn--primary" id="askBtn" type="button"><span data-icon="send"></span>Ask</button>
+              </div>
+              <div class="composer__foot">
+                <span>Enter to send, Shift + Enter for a new line</span>
+                <span class="status-line" id="askStatus" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="card sources-pane" aria-label="Cited passages">
+            <div class="card__head"><div><h2 class="card__title">Cited passages</h2><p class="card__sub">For the selected answer. Click an ID to read it in context.</p></div></div>
+            <div class="sources-pane__body" id="chatSourcesPane"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= Passage search ================= -->
+      <section class="view" id="view-research" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Passage search</h1>
+            <p class="page-desc">Find passages across all documents by keyword and meaning. Results are ranked, never rewritten.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="card__body">
+            <div class="form-row">
+              <div class="field field--grow">
+                <label for="researchInput" class="field__label">Search for</label>
+                <input type="search" id="researchInput" class="input" placeholder="For example: surrender before the court, Section 498A, medical grounds">
+              </div>
+              <div class="field">
+                <label for="researchMode" class="field__label">Ranking</label>
+                <select id="researchMode" class="select">
+                  <option value="hybrid_rerank">Best match (keyword + meaning + re-rank)</option>
+                  <option value="hybrid">Keyword + meaning</option>
+                  <option value="bm25">Keyword only</option>
+                  <option value="dense">Meaning only</option>
+                </select>
+              </div>
+              <button class="btn btn--primary" id="researchBtn" type="button"><span data-icon="search"></span>Search</button>
+            </div>
+            <p class="status-line" id="researchStatus" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div id="researchResults"></div>
+      </section>
+
+      <!-- ================= Case timeline ================= -->
+      <section class="view" id="view-timeline" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Case timeline</h1>
+            <p class="page-desc">A chronology of dated case events. Every event links to the passage that supports it.</p>
+          </div>
+          <button class="btn btn--primary" id="timelineBtn" type="button"><span data-icon="refresh"></span>Build timeline</button>
+        </header>
+        <p class="status-line" id="timelineStatus" role="status" aria-live="polite"></p>
+        <div id="timelineOut"></div>
+      </section>
+
+      <!-- ================= Legal library ================= -->
+      <section class="view" id="view-legal" hidden>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">Approved legal library</h1>
+            <p class="page-desc">Search imported statutes and judgments with their source URL, effective dates, and retrieval provenance. These are not case evidence.</p>
+          </div>
+          <span class="badge badge--neutral" id="corpusStatus">Checking corpus</span>
+        </header>
+        <div class="card"><div class="card__body">
+          <div class="form-row">
+            <div class="field field--grow"><label class="field__label" for="legalInput">Find an authority</label>
+              <input class="input" id="legalInput" type="search" placeholder="For example: bail custody Section 379">
+            </div>
+            <button class="btn btn--primary" id="legalSearchBtn" type="button"><span data-icon="search"></span>Search library</button>
+          </div>
+          <p class="status-line" id="legalStatus" role="status" aria-live="polite"></p>
+        </div></div>
+        <div id="legalResults"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Source drawer: shows a cited passage in context -->
+<div class="backdrop drawer-backdrop" id="sourceBackdrop" aria-hidden="true"></div>
+<aside class="drawer" id="sourcePanel" role="dialog" aria-modal="true" aria-labelledby="sourceTitle" hidden>
+  <div class="drawer__head">
+    <div>
+      <p class="drawer__kicker">Source passage</p>
+      <h2 class="drawer__title" id="sourceTitle">Citation</h2>
+    </div>
+    <button class="icon-btn" id="sourceClose" type="button" aria-label="Close source passage" data-icon="x"></button>
+  </div>
+  <div class="drawer__body" id="sourceBody"></div>
+</aside>
+
+<div class="toasts" id="toastContainer" aria-live="polite"></div>
+
+<div class="auth-overlay" id="authOverlay" hidden>
+  <section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-brand"><span data-icon="scale"></span><span>Law Lens</span></div>
+    <h1 id="authTitle">Sign in to your workspace</h1>
+    <p class="muted">Your cases, documents, and drafts are private to your account.</p>
+    <form id="authForm">
+      <div class="field" id="displayNameField" hidden>
+        <label class="field__label" for="authDisplayName">Name</label>
+        <input class="input" id="authDisplayName" maxlength="120" autocomplete="name">
+      </div>
+      <div class="field">
+        <label class="field__label" for="authEmail">Email</label>
+        <input class="input" id="authEmail" type="email" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label class="field__label" for="authPassword">Password</label>
+        <input class="input" id="authPassword" type="password" required minlength="10" maxlength="128" autocomplete="current-password">
+        <span class="field__hint">At least 10 characters.</span>
+      </div>
+      <button class="btn btn--primary" id="authSubmit" type="submit">Sign in</button>
+      <p class="status-line" id="authStatus" role="alert"></p>
+    </form>
+    <button class="btn btn--ghost" id="authToggle" type="button">Create an account</button>
+  </section>
+</div>
+
+<script src="/static/js/core.js"></script>
+<script src="/static/js/source.js"></script>
+<script src="/static/js/auth.js"></script>
+<script src="/static/js/app.js"></script>
+<script src="/static/js/upload.js"></script>
+<script src="/static/js/report.js"></script>
+<script src="/static/js/draft.js"></script>
+<script src="/static/js/ask.js"></script>
+<script src="/static/js/research.js"></script>
+<script src="/static/js/timeline.js"></script>
+<script src="/static/js/legal.js"></script>
+</body>
+</html>

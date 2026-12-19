@@ -1,0 +1,80 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: lawlens
+      POSTGRES_PASSWORD: lawlens
+      POSTGRES_DB: lawlens
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lawlens -d lawlens"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build:
+      context: .
+      args:
+        INSTALL_SEMANTIC: ${INSTALL_SEMANTIC:-true}
+    command: sh -c "flask --app app.py db upgrade && gunicorn --bind 0.0.0.0:5001 --workers 1 --threads 8 --timeout 300 app:app"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://lawlens:lawlens@db:5432/lawlens
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_BACKEND: database
+      SYNC_JOBS: "0"
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-before-deployment}
+      SEMANTIC_VALIDATION_ENABLED: ${SEMANTIC_VALIDATION_ENABLED:-1}
+      HF_HOME: /opt/huggingface
+    ports:
+      - "5001:5001"
+    volumes:
+      - case_data:/app/data
+      - legal_corpus:/app/legal_corpus
+      - huggingface_cache:/opt/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      args:
+        INSTALL_SEMANTIC: ${INSTALL_SEMANTIC:-true}
+    command: python worker.py
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://lawlens:lawlens@db:5432/lawlens
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_BACKEND: database
+      SYNC_JOBS: "0"
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-before-deployment}
+      SEMANTIC_VALIDATION_ENABLED: ${SEMANTIC_VALIDATION_ENABLED:-1}
+      HF_HOME: /opt/huggingface
+    volumes:
+      - case_data:/app/data
+      - legal_corpus:/app/legal_corpus
+      - huggingface_cache:/opt/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  case_data:
+  legal_corpus:
+  huggingface_cache:
